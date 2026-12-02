@@ -5,6 +5,8 @@ description = "Forecasting international economic cooperation links in GDELT wit
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 dependencies = [
+    "db-dtypes>=1.9.0",
+    "google-cloud-bigquery>=3.47.0",
     "numpy>=1.26",
     "pandas>=2.1",
     "pyarrow>=15",
