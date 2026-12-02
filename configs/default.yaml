@@ -1,0 +1,42 @@
+# Every default decision from docs/SPEC.md section 2. Change values here, not in code.
+
+data:
+  source: bigquery                                  # D1: bigquery | raw_files
+  bigquery_table: gdelt-bq.gdeltv2.events_partitioned
+  event_code: "061"                                 # Cooperate economically
+  start_date: "2020-01-01"                          # inclusive
+  end_date: "2025-01-01"                            # exclusive
+  date_field: DATEADDED                             # D2
+  raw_path: data/raw/gdelt_061_2020_2024.parquet
+
+pairs:
+  directed: false                                   # D4
+  count: distinct_event_ids                         # D5
+  cohort_year: 2020                                 # D6
+  cohort_size: 50                                   # D6, revisit after EDA
+
+task:
+  horizon_days: 30                                  # H, D7
+  context_days: 90                                  # W
+  graph_window_days: 30                             # D8
+  origin_step_days: 30                              # D12, non-overlapping label windows
+
+splits:                                             # D11
+  warmup_years: [2020, 2021]
+  train_year: 2022
+  validation_year: 2023
+  test_year: 2024
+
+timestral:                                          # D17
+  model_id: mistralai/Timestral-209M
+  revision: 9874d252ab0aae16f7f7c999f98f98d6ad7d8365
+  covariates: [jaccard, preferential_attachment]    # D9
+
+mapping:                                            # D10
+  features: summary                                 # summary | full_vector
+  log1p: true
+
+metrics:                                            # D15
+  precision_at_k: [10, 50, 100]
+  bootstrap_samples: 2000                           # D16
+  seed: 0
