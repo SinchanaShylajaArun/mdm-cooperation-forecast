@@ -19,10 +19,18 @@ uv sync
 uv run pytest
 ```
 
+## Getting the data
+
+```bash
+uv run python -m cooplink.data.download --months 2020-01   # one month, a few minutes
+uv run python -m cooplink.data.download                    # all of 2020-2024; resumable, rerun to retry failures
+uv run python -m cooplink.data.download --combine          # merge into data/raw/gdelt_061_2020_2024.parquet
+```
+
 ## Status
 
 | Step | Status |
 |---|---|
 | 0. Skeleton, config, tests | done |
-| 1. GDELT extraction | next |
+| 1. GDELT download (raw files) | code done, full download pending |
 | 2–14 | see [docs/SPEC.md](docs/SPEC.md#3-build-order-one-commit-or-pr-per-step) |

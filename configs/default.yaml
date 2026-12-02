@@ -1,8 +1,10 @@
 # Every default decision from docs/SPEC.md section 2. Change values here, not in code.
 
 data:
-  source: bigquery                                  # D1: bigquery | raw_files
-  bigquery_table: gdelt-bq.gdeltv2.events_partitioned
+  source: raw_files                                 # D1: GDELT 2.0 15-minute export files
+  masterfilelist_url: https://data.gdeltproject.org/gdeltv2/masterfilelist.txt
+  shard_dir: data/raw/gdelt2_061_monthly            # one Parquet per month, resumable
+  download_workers: 8
   event_code: "061"                                 # Cooperate economically
   start_date: "2020-01-01"                          # inclusive
   end_date: "2025-01-01"                            # exclusive

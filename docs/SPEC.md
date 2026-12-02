@@ -53,7 +53,7 @@ That is the whole commitment. Everything below is our interpretation.
 
 | # | Question the proposal leaves open | Default decision | Why |
 |---|---|---|---|
-| D1 | How do we get GDELT 2.0? | Google BigQuery public table `gdelt-bq.gdeltv2.events_partitioned`, filtered server-side to `EventCode = '061'`, 2020-01-01 to 2024-12-31. Save the raw extract once as Parquet. Fallback: stream the raw 15-minute export files from `data.gdeltproject.org` and filter locally. | The filtered result is small (well under 1 GB); the full raw files are tens of GB. |
+| D1 | How do we get GDELT 2.0? | Stream the raw 15-minute export files listed in `data.gdeltproject.org/gdeltv2/masterfilelist.txt` (about 175,000 files, ~28 GB zipped for 2020–2024), check each file's MD5, keep only `EventCode = '061'` rows, and save one Parquet shard per month (resumable). | No cloud account needed, and every file is checksum-verified. Only the filtered rows are stored, so disk use stays small. |
 | D2 | Which date is "the day" of an event? | `DATEADDED` (when GDELT recorded it), not `SQLDATE` (claimed event date). | At forecast time T we can only know events GDELT had already added. Using `SQLDATE` leaks: an article published later can backdate an event into the past. |
 | D3 | What counts as a country? | `Actor1CountryCode` and `Actor2CountryCode`, both non-empty, both in a list of real countries (drop regional codes such as `EUR`, `AFR`, `SEA`), and different from each other. | CAMEO uses 3-letter codes that include regions and blocs. A self-pair is not a link. |
 | D4 | Directed or undirected? | **Undirected**: `(i, j)` and `(j, i)` are the same pair. | Jaccard and PA are symmetric, and "cooperate economically" is about the relationship. |
@@ -80,7 +80,7 @@ Each step ends with something that runs and a test that proves it.
 | Step | What | Done when |
 |---|---|---|
 | 0 | Repo skeleton, config, test runner | `pytest` passes on an empty suite; this spec committed |
-| 1 | `data/extract.py`: BigQuery query → `data/raw/gdelt_061_2020_2024.parquet` | Row count logged; query and its date range saved alongside the file |
+| 1 | `data/download.py`: raw GDELT files → monthly 061 shards → `data/raw/gdelt_061_2020_2024.parquet` | Every month's manifest says complete; row counts and file hash saved alongside |
 | 2 | `data/clean.py`: country filter, undirected pairs, distinct IDs, `DATEADDED` day | Unit tests on a hand-made fixture (self-pairs dropped, regions dropped, (A,B)=(B,A)) |
 | 3 | EDA notebook/script: events per year, per country, pair sparsity | Choose N for D6; record the cohort file |
 | 4 | `data/panel.py`: daily pair × day count panel for the cohort | Shape = pairs × days; totals match cleaned data |
