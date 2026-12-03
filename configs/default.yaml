@@ -10,6 +10,11 @@ data:
   end_date: "2025-01-01"                            # exclusive
   date_field: DATEADDED                             # D2
   raw_path: data/raw/gdelt_061_2020_2024.parquet
+  clean_path: data/processed/events_061_clean.parquet
+  # D3: a "country" is an ISO 3166-1 alpha-3 code (pycountry), plus CAMEO-only codes listed here,
+  # minus anything listed in exclude. Regional/bloc codes (EUR, AFR, SEA, ...) are not ISO, so they drop out.
+  extra_country_codes: []                           # fill in after checking the real data (step 3)
+  exclude_country_codes: []
 
 pairs:
   directed: false                                   # D4

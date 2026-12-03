@@ -9,6 +9,7 @@ dependencies = [
     "numpy>=1.26",
     "pandas>=2.1",
     "pyarrow>=15",
+    "pycountry>=26.2.16",
     "pyyaml>=6",
 ]
 
