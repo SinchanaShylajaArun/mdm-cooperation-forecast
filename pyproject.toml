@@ -12,6 +12,7 @@ dependencies = [
     "pycountry>=26.2.16",
     "pyyaml>=6",
     "scikit-learn>=1.9.1",
+    "timestral",
 ]
 
 [dependency-groups]
@@ -27,3 +28,6 @@ packages = ["src/cooplink"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.uv.sources]
+timestral = { git = "https://github.com/mistralai/timestral.git", rev = "a534bdbd244d64f3d9d743f46c7bf6fc330ed4ff" }
