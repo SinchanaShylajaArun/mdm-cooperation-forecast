@@ -5,6 +5,7 @@ description = "Forecasting international economic cooperation links in GDELT wit
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 dependencies = [
+    "certifi>=2026.11.20",
     "numpy>=1.26",
     "pandas>=2.1",
     "pyarrow>=15",

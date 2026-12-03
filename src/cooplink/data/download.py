@@ -26,6 +26,7 @@ import hashlib
 import io
 import json
 import re
+import ssl
 import time
 import urllib.request
 import zipfile
@@ -36,6 +37,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
+import certifi
 import pandas as pd
 
 from cooplink.config import REPO_ROOT, load_config
@@ -63,6 +65,8 @@ EVENT_CODE_COL = KEEP_COLUMNS["EventCode"]
 
 _EXPORT_RE = re.compile(r"/(\d{14})\.export\.CSV\.zip$")
 USER_AGENT = "cooplink-research/0.1 (course project)"
+# Use certifi's CA bundle: some Python installs (e.g. python.org on macOS) ship without system certificates.
+_SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
 
 
 @dataclass(frozen=True)
@@ -101,7 +105,7 @@ def parse_masterfilelist(lines: Iterable[str], start_date: str, end_date: str) -
 
 def fetch(url: str, timeout: float = 60) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with urllib.request.urlopen(req, timeout=timeout, context=_SSL_CONTEXT) as r:
         return r.read()
 
 
@@ -166,13 +170,18 @@ def month_is_complete(shard_dir: Path, month: str) -> bool:
 def download_month(month: str, files: list[RemoteFile], event_code: str, shard_dir: Path, workers: int) -> dict:
     rows: list[list[str]] = []
     failures: list[str] = []
+    t0 = time.time()
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futs = {pool.submit(download_one, f, event_code): f for f in files}
-        for fut in as_completed(futs):
+        for n, fut in enumerate(as_completed(futs), 1):
             try:
                 rows.extend(fut.result())
             except Exception as e:
                 failures.append(str(e))
+            if n % 250 == 0 or n == len(files):
+                rate = n / max(time.time() - t0, 1e-9)
+                print(f"  {month}: {n}/{len(files)} files ({rate:.1f}/s), {len(rows):,} rows, "
+                      f"{len(failures)} failed", flush=True)
 
     df = pd.DataFrame(rows, columns=list(KEEP_COLUMNS), dtype="string")
     df = df.sort_values(["DATEADDED", "GLOBALEVENTID"], kind="stable").reset_index(drop=True)
@@ -215,7 +224,7 @@ def combine(shard_dir: Path, out: Path) -> dict:
 # ---------------------------------------------------------------- CLI
 
 
-def run(cfg: dict[str, Any], months: list[str] | None, redo: bool) -> None:
+def run(cfg: dict[str, Any], months: list[str] | None, redo: bool, limit: int | None = None) -> None:
     d = cfg["data"]
     shard_dir = REPO_ROOT / d["shard_dir"]
     lines = load_masterfilelist(d["masterfilelist_url"], REPO_ROOT / "data" / "raw" / "masterfilelist.txt")
@@ -230,12 +239,17 @@ def run(cfg: dict[str, Any], months: list[str] | None, redo: bool) -> None:
         raise SystemExit(f"no files listed for months {unknown} (window {d['start_date']}..{d['end_date']})")
 
     print(f"{len(files):,} export files listed in the window; {len(todo)} month(s) requested.")
+    if limit is not None:
+        # Test mode: separate folder, so a partial month can never count as complete.
+        shard_dir = shard_dir.parent / (shard_dir.name + "_test")
+        print(f"Test mode: first {limit} files per month, writing to {shard_dir}")
     for m in todo:
-        if not redo and month_is_complete(shard_dir, m):
+        if limit is None and not redo and month_is_complete(shard_dir, m):
             print(f"{m}: already complete, skipping")
             continue
         t0 = time.time()
-        man = download_month(m, by_month[m], d["event_code"], shard_dir, d["download_workers"])
+        month_files = by_month[m][:limit] if limit is not None else by_month[m]
+        man = download_month(m, month_files, d["event_code"], shard_dir, d["download_workers"])
         status = "ok" if man["complete"] else f"{len(man['failures'])} FAILED (rerun to retry)"
         print(f"{m}: {man['files_ok']}/{man['files_listed']} files, {man['rows']:,} rows, "
               f"{time.time() - t0:.0f}s, {status}", flush=True)
@@ -246,6 +260,8 @@ def main() -> None:
     ap.add_argument("--months", nargs="*", help="YYYY-MM months to fetch (default: every month in the window)")
     ap.add_argument("--redo", action="store_true", help="download months again even if complete")
     ap.add_argument("--combine", action="store_true", help="merge monthly shards into data.raw_path")
+    ap.add_argument("--limit", type=int, default=None,
+                    help="test mode: only the first N files of each month, written to a separate _test folder")
     ap.add_argument("--config", default=None)
     args = ap.parse_args()
     cfg = load_config(args.config) if args.config else load_config()
@@ -253,7 +269,7 @@ def main() -> None:
         s = combine(REPO_ROOT / cfg["data"]["shard_dir"], REPO_ROOT / cfg["data"]["raw_path"])
         print(f"Combined {len(s['months'])} months, {s['rows']:,} rows -> {cfg['data']['raw_path']}")
     else:
-        run(cfg, args.months, args.redo)
+        run(cfg, args.months, args.redo, args.limit)
 
 
 if __name__ == "__main__":
