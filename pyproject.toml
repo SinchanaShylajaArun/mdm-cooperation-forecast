@@ -11,6 +11,7 @@ dependencies = [
     "pyarrow>=15",
     "pycountry>=26.2.16",
     "pyyaml>=6",
+    "scikit-learn>=1.9.1",
 ]
 
 [dependency-groups]
