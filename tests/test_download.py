@@ -64,6 +64,30 @@ def test_download_one_checks_md5(monkeypatch):
         dl.download_one(bad, "061")
 
 
+def test_404_is_recorded_as_missing_upstream_not_failure(tmp_path, monkeypatch):
+    import urllib.error
+
+    blob = _zip(_row("1", "061"))
+    ok = dl.RemoteFile("ok", len(blob), hashlib.md5(blob).hexdigest(), "20200101000000")
+    gone = dl.RemoteFile("gone", 1, "x", "20200101001500")
+    calls = {"gone": 0}
+
+    def fake_fetch(url, timeout=60):
+        if url == "gone":
+            calls["gone"] += 1
+            raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
+        return blob
+
+    monkeypatch.setattr(dl, "fetch", fake_fetch)
+    monkeypatch.setattr(dl.time, "sleep", lambda s: None)
+    man = dl.download_month("2020-01", [ok, gone], "061", tmp_path, workers=2)
+    assert man["complete"] is True
+    assert man["missing_upstream"] == ["gone"] and man["failures"] == []
+    assert man["files_ok"] == 1
+    assert calls["gone"] == 1  # a 404 is not retried
+    assert dl.combine(tmp_path, tmp_path / "all.parquet")["missing_upstream"] == ["gone"]
+
+
 def test_month_manifest_marks_failures_incomplete_and_combine_refuses(tmp_path, monkeypatch):
     blob = _zip(_row("1", "061"))
     ok = dl.RemoteFile("ok", len(blob), hashlib.md5(blob).hexdigest(), "20200101000000")

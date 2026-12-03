@@ -28,6 +28,7 @@ import json
 import re
 import ssl
 import time
+import urllib.error
 import urllib.request
 import zipfile
 from collections import defaultdict
@@ -139,16 +140,27 @@ def filter_export_zip(blob: bytes, event_code: str) -> list[list[str]]:
     return rows
 
 
+class MissingUpstream(Exception):
+    """The master list names the file but GDELT's server returns 404: a gap in the source, not our failure."""
+
+
 def download_one(f: RemoteFile, event_code: str, retries: int = 3) -> list[list[str]]:
     last: Exception | None = None
     for attempt in range(retries):
         try:
-            blob = fetch(f.url)
+            try:
+                blob = fetch(f.url)
+            except urllib.error.HTTPError as e:
+                if e.code == 404:
+                    raise MissingUpstream(f.url) from e
+                raise
             if len(blob) != f.size:
                 raise ValueError(f"size {len(blob)} != listed {f.size}")
             if hashlib.md5(blob).hexdigest() != f.md5:
                 raise ValueError("md5 mismatch")
             return filter_export_zip(blob, event_code)
+        except MissingUpstream:
+            raise
         except Exception as e:  # network errors, bad zips, checksum failures
             last = e
             time.sleep(2**attempt)
@@ -170,12 +182,15 @@ def month_is_complete(shard_dir: Path, month: str) -> bool:
 def download_month(month: str, files: list[RemoteFile], event_code: str, shard_dir: Path, workers: int) -> dict:
     rows: list[list[str]] = []
     failures: list[str] = []
+    missing: list[str] = []
     t0 = time.time()
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futs = {pool.submit(download_one, f, event_code): f for f in files}
         for n, fut in enumerate(as_completed(futs), 1):
             try:
                 rows.extend(fut.result())
+            except MissingUpstream as e:
+                missing.append(str(e))
             except Exception as e:
                 failures.append(str(e))
             if n % 250 == 0 or n == len(files):
@@ -191,7 +206,8 @@ def download_month(month: str, files: list[RemoteFile], event_code: str, shard_d
     manifest = {
         "month": month,
         "files_listed": len(files),
-        "files_ok": len(files) - len(failures),
+        "files_ok": len(files) - len(failures) - len(missing),
+        "missing_upstream": sorted(missing),
         "failures": sorted(failures),
         "rows": len(df),
         "complete": not failures,
@@ -213,6 +229,7 @@ def combine(shard_dir: Path, out: Path) -> dict:
     summary = {
         "months": [m["month"] for m in manifests],
         "files": sum(m["files_listed"] for m in manifests),
+        "missing_upstream": [u for m in manifests for u in m.get("missing_upstream", [])],
         "rows": len(df),
         "parquet_sha256": hashlib.sha256(out.read_bytes()).hexdigest(),
         "written_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),

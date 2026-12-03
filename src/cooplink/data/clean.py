@@ -1,6 +1,7 @@
 """Step 2: turn raw CAMEO 061 rows into clean, undirected, country-pair events (SPEC D2-D5).
 
 Rules, applied in this order, each one counted in the audit:
+0. rename old CAMEO codes to their ISO code (``country_code_aliases``, e.g. TMP -> TLS for East Timor);
 1. drop rows where either actor has no country code;
 2. drop rows where either code is not a country (regions and blocs such as EUR, AFR, SEA);
 3. drop self-pairs (a country cooperating with itself);
@@ -34,10 +35,17 @@ def country_codes(extra: Iterable[str] = (), exclude: Iterable[str] = ()) -> fro
     return frozenset((iso | set(extra)) - set(exclude))
 
 
-def clean_events(raw: pd.DataFrame, countries: frozenset[str]) -> tuple[pd.DataFrame, dict[str, Any]]:
+def clean_events(
+    raw: pd.DataFrame, countries: frozenset[str], aliases: dict[str, str] | None = None
+) -> tuple[pd.DataFrame, dict[str, Any]]:
+    aliases = aliases or {}
     a1 = raw["Actor1CountryCode"].fillna("").astype(str)
     a2 = raw["Actor2CountryCode"].fillna("").astype(str)
     audit: dict[str, Any] = {"rows_in": len(raw)}
+    audit["aliased_codes"] = {
+        old: int((a1 == old).sum() + (a2 == old).sum()) for old in aliases if ((a1 == old) | (a2 == old)).any()
+    }
+    a1, a2 = a1.replace(aliases), a2.replace(aliases)
 
     blank = (a1 == "") | (a2 == "")
     audit["dropped_blank_country"] = int(blank.sum())
@@ -83,7 +91,7 @@ def main() -> None:
 
     raw = pd.read_parquet(REPO_ROOT / d["raw_path"])
     countries = country_codes(d.get("extra_country_codes", []), d.get("exclude_country_codes", []))
-    df, audit = clean_events(raw, countries)
+    df, audit = clean_events(raw, countries, d.get("country_code_aliases", {}))
 
     out = REPO_ROOT / d["clean_path"]
     out.parent.mkdir(parents=True, exist_ok=True)

@@ -60,6 +60,16 @@ def test_rejects_malformed_dateadded():
         clean_events(raw, COUNTRIES)
 
 
+def test_alias_maps_old_cameo_code_to_iso_before_filtering():
+    raw = _raw([["1", "20200101", "TMP", "USA", "20200101001500", "1", "1"]])
+    countries = COUNTRIES | {"TLS"}
+    df, audit = clean_events(raw, countries, aliases={"TMP": "TLS"})
+    assert (df.country_a.iloc[0], df.country_b.iloc[0]) == ("TLS", "USA")
+    assert audit["aliased_codes"] == {"TMP": 1}
+    df, _ = clean_events(raw, countries)  # without the alias TMP is not a country
+    assert df.empty
+
+
 def test_country_codes_are_iso_plus_extras_minus_excludes():
     codes = country_codes(extra=["KOS"], exclude=["ATA"])
     assert {"USA", "CHN", "KOS"} <= codes

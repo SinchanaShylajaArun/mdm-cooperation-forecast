@@ -13,7 +13,10 @@ data:
   clean_path: data/processed/events_061_clean.parquet
   # D3: a "country" is an ISO 3166-1 alpha-3 code (pycountry), plus CAMEO-only codes listed here,
   # minus anything listed in exclude. Regional/bloc codes (EUR, AFR, SEA, ...) are not ISO, so they drop out.
-  extra_country_codes: []                           # fill in after checking the real data (step 3)
+  # Checked on 2020-01..2022-04 data: the only non-ISO codes are 16 regions (EUR, AFR, SEA, NMR, SAS, WST,
+  # PGS, WAF, ASA, SAF, EAF, CRB, MEA, CAS, SAM, LAM), which drop, and TMP (East Timor, ISO TLS; TLS never appears).
+  country_code_aliases: {TMP: TLS}                  # old CAMEO code -> ISO code, applied before filtering
+  extra_country_codes: []
   exclude_country_codes: []
 
 pairs:
