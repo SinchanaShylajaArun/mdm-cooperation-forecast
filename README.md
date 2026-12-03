@@ -39,5 +39,13 @@ Results and data caveats: [docs/DATA_NOTES.md](docs/DATA_NOTES.md).
 | 1. GDELT download (raw files) | done: 172,025 files, 1,332,404 CAMEO 061 rows |
 | 2. Cleaning | done: 534,008 country-pair events |
 | 3–4. Cohort and daily panel | done: 50 countries, 1,225 pairs × 1,827 days |
-| 5. Graph features | next |
+| 5. Graph features (Jaccard, CN, PA) | done |
+| 6. Origins, labels, year splits | done: 14,700 examples per year, 38–41% positive |
+| 7–9. Rule baselines, metrics, logistic topology | done, scored on 2023 validation only |
+| 10–12. Timestral, ARIMA, Prophet, forecast-to-probability mapping | next |
+
+```bash
+uv run python -m cooplink.tasks       # build the (origin x pair) examples table
+uv run python -m cooplink.evaluate    # score all models on 2023 validation (test year needs --final)
+```
 | 2–14 | see [docs/SPEC.md](docs/SPEC.md#3-build-order-one-commit-or-pr-per-step) |

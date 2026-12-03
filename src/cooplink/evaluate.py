@@ -19,8 +19,6 @@ from cooplink.baselines.heuristics import heuristic_scores
 from cooplink.config import REPO_ROOT, load_config
 from cooplink.metrics import metrics_by_origin
 
-METRIC_COLS = ["ap", "roc_auc", "p@10", "p@50", "p@100", "mrr"]
-
 
 def all_scores(examples: pd.DataFrame, cfg: dict) -> dict[str, pd.Series]:
     """Every model's score column for every example. Models fitted on earlier years add theirs here."""
@@ -41,8 +39,9 @@ def evaluate(examples: pd.DataFrame, scores: dict[str, pd.Series], role: str, ks
         m = metrics_by_origin(split.assign(score=s.loc[split.index]), "score", ks)
         per_origin.append(m.assign(model=name))
     per_origin = pd.concat(per_origin, ignore_index=True)
+    metric_cols = ["ap", "roc_auc", *[f"p@{k}" for k in ks], "mrr"]
     summary = (
-        per_origin.groupby("model")[METRIC_COLS].mean()
+        per_origin.groupby("model")[metric_cols].mean()
         .sort_values("ap", ascending=False).round(4)
     )
     return per_origin, summary

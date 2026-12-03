@@ -49,6 +49,8 @@ mapping:                                            # D10
   log1p: true
 
 metrics:                                            # D15
-  precision_at_k: [10, 50, 100]
+  # 10/50/100 saturate near 1.0 for every model (~500 positives per window on validation), so 250 and 500
+  # (about half of / all positives) are added to separate models. Chosen before any test-year scoring.
+  precision_at_k: [10, 50, 100, 250, 500]
   bootstrap_samples: 2000                           # D16
   seed: 0
