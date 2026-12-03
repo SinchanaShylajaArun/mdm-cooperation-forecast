@@ -24,6 +24,8 @@ pairs:
   count: distinct_event_ids                         # D5
   cohort_year: 2020                                 # D6
   cohort_size: 50                                   # D6, revisit after EDA
+  cohort_path: data/processed/cohort.csv
+  panel_path: data/processed/daily_pair_counts.parquet
 
 task:
   horizon_days: 30                                  # H, D7
