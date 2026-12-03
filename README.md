@@ -22,15 +22,22 @@ uv run pytest
 ## Getting the data
 
 ```bash
-uv run python -m cooplink.data.download --months 2020-01   # one month, a few minutes
-uv run python -m cooplink.data.download                    # all of 2020-2024; resumable, rerun to retry failures
-uv run python -m cooplink.data.download --combine          # merge into data/raw/gdelt_061_2020_2024.parquet
+uv run python -m cooplink.data.download --months 2020-01 --limit 200   # quick test, seconds
+uv run python -m cooplink.data.download             # all of 2020-2024 (~75 min); resumable, rerun to retry
+uv run python -m cooplink.data.download --combine   # merge into data/raw/gdelt_061_2020_2024.parquet
+uv run python -m cooplink.data.clean                # clean country-pair events + audit
+uv run python -m cooplink.data.panel                # 50-country cohort + daily pair-count panel
 ```
+
+Results and data caveats: [docs/DATA_NOTES.md](docs/DATA_NOTES.md).
 
 ## Status
 
 | Step | Status |
 |---|---|
 | 0. Skeleton, config, tests | done |
-| 1. GDELT download (raw files) | code done, full download pending |
+| 1. GDELT download (raw files) | done: 172,025 files, 1,332,404 CAMEO 061 rows |
+| 2. Cleaning | done: 534,008 country-pair events |
+| 3–4. Cohort and daily panel | done: 50 countries, 1,225 pairs × 1,827 days |
+| 5. Graph features | next |
 | 2–14 | see [docs/SPEC.md](docs/SPEC.md#3-build-order-one-commit-or-pr-per-step) |

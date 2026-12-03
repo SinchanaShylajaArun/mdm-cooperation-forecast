@@ -23,7 +23,7 @@ pairs:
   directed: false                                   # D4
   count: distinct_event_ids                         # D5
   cohort_year: 2020                                 # D6
-  cohort_size: 50                                   # D6, revisit after EDA
+  cohort_size: 50                                   # D6, confirmed on real data (docs/DATA_NOTES.md)
   cohort_path: data/processed/cohort.csv
   panel_path: data/processed/daily_pair_counts.parquet
 
