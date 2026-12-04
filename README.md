@@ -42,7 +42,8 @@ Results and data caveats: [docs/DATA_NOTES.md](docs/DATA_NOTES.md).
 | 5. Graph features (Jaccard, CN, PA) | done |
 | 6. Origins, labels, year splits | done: 14,700 examples per year, 38–41% positive |
 | 7–9. Rule baselines, metrics, logistic topology | done, scored on 2023 validation only |
-| 10–12. Timestral, ARIMA, Prophet, forecast-to-probability mapping | next |
+| 10–12. Timestral, ARIMA, Prophet, forecast-to-probability mapping | done, scored on 2023 validation only |
+| 13. Final 2024 test run, bootstrap intervals, figures | next |
 
 ```bash
 uv run python -m cooplink.tasks       # build the (origin x pair) examples table
