@@ -8,10 +8,12 @@ dependencies = [
     "certifi>=2026.11.20",
     "numpy>=1.26",
     "pandas>=2.1",
+    "prophet>=1.5.0",
     "pyarrow>=15",
     "pycountry>=26.2.16",
     "pyyaml>=6",
     "scikit-learn>=1.9.1",
+    "statsmodels>=0.15.0",
     "timestral",
 ]
 
@@ -28,6 +30,7 @@ packages = ["src/cooplink"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = ["slow: needs optional forecasting libraries"]
 
 [tool.uv.sources]
 timestral = { git = "https://github.com/mistralai/timestral.git", rev = "a534bdbd244d64f3d9d743f46c7bf6fc330ed4ff" }

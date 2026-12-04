@@ -29,7 +29,30 @@ def all_scores(examples: pd.DataFrame, cfg: dict) -> dict[str, pd.Series]:
         pass
     else:
         scores["logistic_topology"] = logistic_topology_scores(examples, cfg)
+    scores.update(forecast_scores(examples))
     return scores
+
+
+FORECAST_MODELS = ("timestral_count_only", "timestral_graph", "timestral_count_only_119", "arima", "prophet")
+
+
+def forecast_scores(examples: pd.DataFrame, forecast_root: Path | None = None) -> dict[str, pd.Series]:
+    """Mapped forecast models whose forecasts cover every origin in ``examples``; others are skipped."""
+    from cooplink.mapping import forecast_model_scores
+
+    root = forecast_root or REPO_ROOT / "data" / "forecasts"
+    out = {}
+    for name in FORECAST_MODELS:
+        d = root / name
+        if not d.is_dir():
+            continue
+        try:
+            out[name], C = forecast_model_scores(examples, d)
+        except ValueError as e:
+            print(f"skipping {name}: {e}")
+            continue
+        print(f"{name}: C = {C}")
+    return out
 
 
 def evaluate(examples: pd.DataFrame, scores: dict[str, pd.Series], role: str, ks: tuple[int, ...]):
@@ -58,6 +81,9 @@ def main() -> None:
 
     cfg = load_config(args.config) if args.config else load_config()
     examples = pd.read_parquet(REPO_ROOT / "data" / "processed" / "examples.parquet")
+    if args.split != "test":
+        # Test rows are not even loaded into fitting unless the test year is being scored.
+        examples = examples[examples["role"] != "test"]
     scores = all_scores(examples, cfg)
     per_origin, summary = evaluate(examples, scores, args.split, tuple(cfg["metrics"]["precision_at_k"]))
 
