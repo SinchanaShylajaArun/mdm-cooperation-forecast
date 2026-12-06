@@ -6,7 +6,11 @@ Variants:
 - count_only_119:  ablation; target = 119 days of counts, i.e. all raw history the graph variant's 30-day
                    rolling features indirectly see, so count_only vs graph is not confounded by history length
 
-One Parquet per origin under data/forecasts/timestral_<variant>/; existing origins are skipped (resumable).
+One Parquet per origin under data/forecasts/timestral_<variant>[_28m][_mentions]/; existing origins are skipped.
+
+Post-hoc ablations (added after the final test run; reported separately, never in the main table):
+- ``--size 28M``: Timestral-28M instead of 209M (SPEC D17)
+- ``--series mentions``: forecast daily NumMentions sums instead of event counts (SPEC D5)
 
 Usage:
     uv run python -m cooplink.models.timestral_forecast --variant count_only
@@ -24,7 +28,7 @@ import pandas as pd
 
 from cooplink.config import REPO_ROOT, load_config
 from cooplink.features.graph import rolling_graph_features
-from cooplink.models.forecast_inputs import QUANTILES, context_window, forecast_frame, origin_path
+from cooplink.models.forecast_inputs import QUANTILES, context_window, forecast_frame, load_series, origin_path
 from cooplink.tasks import make_origins
 
 VARIANTS = ("count_only", "graph", "count_only_119")
@@ -63,6 +67,8 @@ def main() -> None:
     ap.add_argument("--variant", choices=VARIANTS, required=True)
     ap.add_argument("--origins", nargs="*", help="YYYY-MM-DD origins (default: all train/validation/test)")
     ap.add_argument("--batch", type=int, default=128)
+    ap.add_argument("--size", choices=["209M", "28M"], default="209M")
+    ap.add_argument("--series", choices=["counts", "mentions"], default="counts")
     ap.add_argument("--config", default=None)
     args = ap.parse_args()
     cfg = load_config(args.config) if args.config else load_config()
@@ -72,9 +78,11 @@ def main() -> None:
     from timestral import TimestralForecaster
 
     torch.manual_seed(cfg["metrics"]["seed"])
-    model = TimestralForecaster.from_pretrained(tcfg["model_id"], device="cpu", revision=tcfg["revision"])
+    small = args.size == "28M"
+    model = TimestralForecaster.from_pretrained(tcfg["small_model_id" if small else "model_id"], device="cpu",
+                                                revision=tcfg["small_revision" if small else "revision"])
 
-    panel = pd.read_parquet(REPO_ROOT / cfg["pairs"]["panel_path"]).astype(np.float32)
+    panel = load_series(cfg, args.series).astype(np.float32)
     graph = None
     if args.variant == "graph":
         events = pd.read_parquet(REPO_ROOT / cfg["data"]["clean_path"])
@@ -84,7 +92,8 @@ def main() -> None:
     origins = make_origins(cfg["splits"], task["horizon_days"], task["origin_step_days"])["origin"]
     if args.origins:
         origins = pd.to_datetime(args.origins)
-    out_dir = REPO_ROOT / "data" / "forecasts" / f"timestral_{args.variant}"
+    name = f"timestral_{args.variant}" + ("_28m" if small else "") + ("_mentions" if args.series == "mentions" else "")
+    out_dir = REPO_ROOT / cfg["paths"]["forecasts"] / name
     out_dir.mkdir(parents=True, exist_ok=True)
 
     for k, origin in enumerate(origins, 1):
@@ -95,7 +104,7 @@ def main() -> None:
         ctx, cov = build_inputs(panel, graph, origin, args.variant, task["context_days"], task["graph_window_days"])
         q = forecast_origin(model, ctx, cov, task["horizon_days"], args.batch)
         forecast_frame(origin, list(panel.columns), q).to_parquet(path, index=False)
-        print(f"[{args.variant}] {k}/{len(origins)} {origin.date()}: {len(ctx)} series in {time.time() - t0:.0f}s",
+        print(f"[{name}] {k}/{len(origins)} {origin.date()}: {len(ctx)} series in {time.time() - t0:.0f}s",
               flush=True)
 
 

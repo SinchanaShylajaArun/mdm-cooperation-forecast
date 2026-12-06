@@ -42,3 +42,21 @@ def test_bootstrap_tables_paired_and_bounded():
     assert d.model == "better" and d.origins_better == 12 and 0.01 <= d.lo <= d["diff"] <= d.hi <= 0.03
     ref = ci[ci.model == "ref"].iloc[0]
     assert ref["lo"] == ref["hi"] == 0.5
+
+
+def test_diagnostics_brier_reliability_and_slices():
+    from cooplink.evaluate import diagnostics
+
+    origins = pd.to_datetime(["2023-01-01", "2023-01-31"])
+    rows = []
+    for o in origins:
+        for i in range(240):
+            rows.append({"origin": o, "role": "validation", "pair": f"A{i:03d}-B{i:03d}",
+                         "label": int(i % 2 == 0), "recent_count": int(i < 120)})
+    ex = pd.DataFrame(rows)
+    perfect = pd.Series(ex.label.astype(float).to_numpy(), index=ex.index)
+    cal, rel, sl = diagnostics(ex, {"arima": perfect, "recent_count": ex.recent_count.astype(float)}, "validation")
+    assert cal.model.tolist() == ["arima"] and cal.brier.iloc[0] == 0 and cal.brier_skill.iloc[0] == 1
+    assert set(rel.bin) == {"0.0-0.1", "0.9-1.0"} and rel.n.sum() == len(ex)
+    assert set(sl.slice) == {"active_last_30", "inactive_last_30"}
+    assert (sl.loc[sl.model == "arima", "ap"] == 1).all()

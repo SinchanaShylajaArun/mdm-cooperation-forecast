@@ -82,7 +82,7 @@ def main() -> None:
     origins = make_origins(cfg["splits"], task["horizon_days"], task["origin_step_days"])
     ex = build_examples(panel, events, origins, task["graph_window_days"], task["graph_window_days"])
 
-    out = REPO_ROOT / "data" / "processed" / "examples.parquet"
+    out = REPO_ROOT / cfg["paths"]["examples"]
     ex.to_parquet(out, index=False)
     summary = (
         ex.groupby("role", sort=False)

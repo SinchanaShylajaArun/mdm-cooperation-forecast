@@ -21,7 +21,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from cooplink.config import REPO_ROOT  # noqa: E402
+from cooplink.config import REPO_ROOT, load_config  # noqa: E402
 
 # Fixed model -> colour (categorical slots 1-5 of the dataviz reference palette, validated for CVD),
 # plus a marker so identity never rests on colour alone.
@@ -105,11 +105,14 @@ def precision_at_k(summary: pd.DataFrame, split: str):
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--split", choices=["validation", "test"], default="validation")
+    ap.add_argument("--config", default=None)
     args = ap.parse_args()
-    res = REPO_ROOT / "outputs" / f"results_{args.split}"
+    cfg = load_config(args.config) if args.config else load_config()
+    root = REPO_ROOT / cfg["paths"]["outputs"]
+    res = root / f"results_{args.split}"
     if not (res / "summary_ci.csv").exists():
         raise SystemExit(f"run `python -m cooplink.evaluate --split {args.split}` first")
-    out = REPO_ROOT / "outputs" / f"figures_{args.split}"
+    out = root / f"figures_{args.split}"
     out.mkdir(parents=True, exist_ok=True)
     per = pd.read_csv(res / "per_origin.csv", parse_dates=["origin"])
     summary = pd.read_csv(res / "summary.csv", index_col="model")

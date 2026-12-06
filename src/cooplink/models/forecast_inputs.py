@@ -21,6 +21,14 @@ import pandas as pd
 QUANTILES = {"q10": 0.1, "med": 0.5, "q90": 0.9}
 
 
+def load_series(cfg: dict, series: str = "counts") -> pd.DataFrame:
+    """The daily pair panel a forecaster reads: event counts (main) or NumMentions sums (D5 sensitivity)."""
+    from cooplink.config import REPO_ROOT
+
+    key = {"counts": "panel_path", "mentions": "mentions_panel_path"}[series]
+    return pd.read_parquet(REPO_ROOT / cfg["pairs"][key])
+
+
 def context_window(panel: pd.DataFrame, origin: pd.Timestamp, days: int) -> pd.DataFrame:
     """Rows = the ``days`` days ending at ``origin`` (inclusive); raises if the panel is too short."""
     end = panel.index.get_loc(origin)

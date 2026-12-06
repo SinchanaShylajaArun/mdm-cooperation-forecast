@@ -28,7 +28,7 @@ import numpy as np
 import pandas as pd
 
 from cooplink.config import REPO_ROOT, load_config
-from cooplink.models.forecast_inputs import context_window, forecast_frame, origin_path
+from cooplink.models.forecast_inputs import context_window, forecast_frame, load_series, origin_path
 from cooplink.tasks import make_origins
 
 MODELS = ("arima", "prophet")
@@ -94,16 +94,19 @@ def main() -> None:
     ap.add_argument("--model", choices=MODELS, required=True)
     ap.add_argument("--origins", nargs="*")
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--series", choices=["counts", "mentions"], default="counts",
+                    help="mentions = post-hoc D5 sensitivity (forecast NumMentions sums)")
     ap.add_argument("--config", default=None)
     args = ap.parse_args()
     cfg = load_config(args.config) if args.config else load_config()
     task = cfg["task"]
 
-    panel = pd.read_parquet(REPO_ROOT / cfg["pairs"]["panel_path"]).astype(float)
+    panel = load_series(cfg, args.series).astype(float)
     origins = make_origins(cfg["splits"], task["horizon_days"], task["origin_step_days"])["origin"]
     if args.origins:
         origins = pd.to_datetime(args.origins)
-    out_dir = REPO_ROOT / "data" / "forecasts" / args.model
+    name = args.model + ("_mentions" if args.series == "mentions" else "")
+    out_dir = REPO_ROOT / cfg["paths"]["forecasts"] / name
     out_dir.mkdir(parents=True, exist_ok=True)
 
     for k, origin in enumerate(origins, 1):
@@ -115,7 +118,7 @@ def main() -> None:
                                           task["horizon_days"], args.workers)
         forecast_frame(origin, list(panel.columns), q).to_parquet(path, index=False)
         path.with_suffix(".status.json").write_text(json.dumps(status))
-        print(f"[{args.model}] {k}/{len(origins)} {origin.date()}: {status} in {time.time() - t0:.0f}s", flush=True)
+        print(f"[{name}] {k}/{len(origins)} {origin.date()}: {status} in {time.time() - t0:.0f}s", flush=True)
 
 
 if __name__ == "__main__":

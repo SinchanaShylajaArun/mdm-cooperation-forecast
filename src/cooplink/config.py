@@ -13,10 +13,27 @@ DEFAULT_CONFIG = REPO_ROOT / "configs" / "default.yaml"
 REQUIRED_SECTIONS = ("data", "pairs", "task", "splits", "timestral", "mapping", "metrics")
 
 
+def _merge(base: dict, over: dict) -> dict:
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
 def load_config(path: str | Path = DEFAULT_CONFIG) -> dict[str, Any]:
-    """Read a YAML config and check the pieces the pipeline relies on."""
+    """Read a YAML config and check the pieces the pipeline relies on.
+
+    A config may start with ``extends: <file>`` (relative to its own folder); its values are merged over that
+    file's, section by section, so a dataset variant only lists what it changes.
+    """
+    path = Path(path)
     with open(path) as f:
         cfg = yaml.safe_load(f)
+    if "extends" in cfg:
+        cfg = _merge(load_config(path.parent / cfg.pop("extends")), cfg)
+    cfg.setdefault("paths", {})
+    cfg["paths"] = {"examples": "data/processed/examples.parquet", "forecasts": "data/forecasts",
+                    "outputs": "outputs", **cfg["paths"]}
 
     missing = [s for s in REQUIRED_SECTIONS if s not in cfg]
     if missing:

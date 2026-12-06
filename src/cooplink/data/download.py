@@ -64,7 +64,7 @@ KEEP_COLUMNS: dict[str, int] = {
 }
 EVENT_CODE_COL = KEEP_COLUMNS["EventCode"]
 
-_EXPORT_RE = re.compile(r"/(\d{14})\.export\.CSV\.zip$")
+_EXPORT_RE = re.compile(r"/(\d{14})\.(?:translation\.)?export\.CSV\.zip$")
 USER_AGENT = "cooplink-research/0.1 (course project)"
 # Use certifi's CA bundle: some Python installs (e.g. python.org on macOS) ship without system certificates.
 _SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
@@ -217,8 +217,19 @@ def download_month(month: str, files: list[RemoteFile], event_code: str, shard_d
     return manifest
 
 
-def combine(shard_dir: Path, out: Path) -> dict:
-    shards = sorted(shard_dir.glob("*.parquet"))
+def stream_source(cfg: dict[str, Any], stream: str) -> tuple[str, Path]:
+    """(master list URL, shard folder) of one GDELT stream: 'english' or 'translation'."""
+    d = cfg["data"]
+    if stream == "english":
+        return d["masterfilelist_url"], REPO_ROOT / d["shard_dir"]
+    if stream == "translation":
+        return d["translation_masterfilelist_url"], REPO_ROOT / d["translation_shard_dir"]
+    raise ValueError(f"unknown stream {stream!r}")
+
+
+def combine(shard_dirs: Path | list[Path], out: Path) -> dict:
+    shard_dirs = [shard_dirs] if isinstance(shard_dirs, Path) else shard_dirs
+    shards = sorted(p for d in shard_dirs for p in d.glob("*.parquet"))
     manifests = [json.loads(p.with_suffix("").with_suffix(".manifest.json").read_text()) for p in shards]
     incomplete = [m["month"] for m in manifests if not m["complete"]]
     if incomplete:
@@ -227,7 +238,8 @@ def combine(shard_dir: Path, out: Path) -> dict:
     out.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(out, index=False)
     summary = {
-        "months": [m["month"] for m in manifests],
+        "shard_dirs": [str(d.relative_to(REPO_ROOT)) if d.is_relative_to(REPO_ROOT) else str(d) for d in shard_dirs],
+        "months": sorted({m["month"] for m in manifests}),
         "files": sum(m["files_listed"] for m in manifests),
         "missing_upstream": [u for m in manifests for u in m.get("missing_upstream", [])],
         "rows": len(df),
@@ -241,10 +253,11 @@ def combine(shard_dir: Path, out: Path) -> dict:
 # ---------------------------------------------------------------- CLI
 
 
-def run(cfg: dict[str, Any], months: list[str] | None, redo: bool, limit: int | None = None) -> None:
+def run(cfg: dict[str, Any], months: list[str] | None, redo: bool, limit: int | None = None,
+        stream: str = "english") -> None:
     d = cfg["data"]
-    shard_dir = REPO_ROOT / d["shard_dir"]
-    lines = load_masterfilelist(d["masterfilelist_url"], REPO_ROOT / "data" / "raw" / "masterfilelist.txt")
+    url, shard_dir = stream_source(cfg, stream)
+    lines = load_masterfilelist(url, REPO_ROOT / "data" / "raw" / url.rsplit("/", 1)[1])
     files = parse_masterfilelist(lines, d["start_date"], d["end_date"])
     by_month: dict[str, list[RemoteFile]] = defaultdict(list)
     for f in files:
@@ -279,14 +292,17 @@ def main() -> None:
     ap.add_argument("--combine", action="store_true", help="merge monthly shards into data.raw_path")
     ap.add_argument("--limit", type=int, default=None,
                     help="test mode: only the first N files of each month, written to a separate _test folder")
+    ap.add_argument("--stream", choices=["english", "translation"], default="english",
+                    help="which GDELT stream to download (translation = GDELT Translingual)")
     ap.add_argument("--config", default=None)
     args = ap.parse_args()
     cfg = load_config(args.config) if args.config else load_config()
     if args.combine:
-        s = combine(REPO_ROOT / cfg["data"]["shard_dir"], REPO_ROOT / cfg["data"]["raw_path"])
-        print(f"Combined {len(s['months'])} months, {s['rows']:,} rows -> {cfg['data']['raw_path']}")
+        dirs = [stream_source(cfg, s)[1] for s in cfg["data"]["streams"]]
+        s = combine(dirs, REPO_ROOT / cfg["data"]["raw_path"])
+        print(f"Combined {len(dirs)} stream(s), {len(s['months'])} months, {s['rows']:,} rows -> {cfg['data']['raw_path']}")
     else:
-        run(cfg, args.months, args.redo, args.limit)
+        run(cfg, args.months, args.redo, args.limit, args.stream)
 
 
 if __name__ == "__main__":

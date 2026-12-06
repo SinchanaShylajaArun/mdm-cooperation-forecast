@@ -45,18 +45,18 @@ def select_cohort(events: pd.DataFrame, year: int, n: int) -> pd.DataFrame:
     return ranking
 
 
-def build_panel(events: pd.DataFrame, cohort: list[str], start_date: str, end_date: str) -> pd.DataFrame:
+def build_panel(
+    events: pd.DataFrame, cohort: list[str], start_date: str, end_date: str, weight: str | None = None
+) -> pd.DataFrame:
+    """Days x pairs. Each event counts 1, or its ``weight`` column (e.g. NumMentions) if given."""
     days = pd.date_range(start_date, end_date, freq="D", inclusive="left", name="date")
     pairs = [pair_name(a, b) for a, b in itertools.combinations(sorted(cohort), 2)]
 
     members = set(cohort)
     ev = events[events["country_a"].isin(members) & events["country_b"].isin(members)]
     ev = ev[(ev["date"] >= days[0]) & (ev["date"] <= days[-1])]
-    counts = (
-        ev.assign(pair=ev["country_a"] + "-" + ev["country_b"])  # clean step already orders a < b
-        .groupby(["date", "pair"]).size()
-        .unstack("pair", fill_value=0)
-    )
+    grouped = ev.assign(pair=ev["country_a"] + "-" + ev["country_b"]).groupby(["date", "pair"])  # a < b already
+    counts = (grouped[weight].sum() if weight else grouped.size()).unstack("pair", fill_value=0)
     return counts.reindex(index=days, columns=pairs, fill_value=0).astype("int32")
 
 
@@ -77,6 +77,8 @@ def main() -> None:
     panel = build_panel(events, cohort, d["start_date"], d["end_date"])
     panel_path = REPO_ROOT / p["panel_path"]
     panel.to_parquet(panel_path)
+    mentions = build_panel(events, cohort, d["start_date"], d["end_date"], weight="NumMentions")
+    mentions.to_parquet(REPO_ROOT / p["mentions_panel_path"])
 
     in_cohort = events["country_a"].isin(cohort) & events["country_b"].isin(cohort)
     summary = {

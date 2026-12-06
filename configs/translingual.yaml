@@ -1,0 +1,18 @@
+# Same experiment, every choice in docs/FROZEN.md unchanged, on GDELT 2.0 English + Translingual events.
+# Only the data source and the folders differ from default.yaml.
+extends: default.yaml
+
+data:
+  streams: [english, translation]
+  raw_path: data/translingual/raw/gdelt_061_2020_2024.parquet
+  clean_path: data/translingual/processed/events_061_clean.parquet
+
+pairs:
+  cohort_path: data/translingual/processed/cohort.csv
+  panel_path: data/translingual/processed/daily_pair_counts.parquet
+  mentions_panel_path: data/translingual/processed/daily_pair_mentions.parquet
+
+paths:
+  examples: data/translingual/processed/examples.parquet
+  forecasts: data/translingual/forecasts
+  outputs: outputs/translingual

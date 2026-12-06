@@ -54,3 +54,16 @@ def test_panel_end_date_is_exclusive():
 
 def test_pair_name_is_order_free():
     assert pair_name("USA", "CHN") == pair_name("CHN", "USA") == "CHN-USA"
+
+
+def test_build_panel_weighted_by_mentions():
+    from cooplink.data.panel import build_panel
+
+    ev = pd.DataFrame({
+        "date": pd.to_datetime(["2020-01-01", "2020-01-01", "2020-01-02"]),
+        "country_a": ["AAA", "AAA", "AAA"], "country_b": ["BBB", "BBB", "CCC"], "NumMentions": [3, 4, 10],
+    })
+    counts = build_panel(ev, ["AAA", "BBB", "CCC"], "2020-01-01", "2020-01-04")
+    weighted = build_panel(ev, ["AAA", "BBB", "CCC"], "2020-01-01", "2020-01-04", weight="NumMentions")
+    assert counts.loc["2020-01-01", "AAA-BBB"] == 2 and weighted.loc["2020-01-01", "AAA-BBB"] == 7
+    assert weighted.loc["2020-01-02", "AAA-CCC"] == 10 and ((weighted > 0) == (counts > 0)).all().all()
