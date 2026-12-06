@@ -45,7 +45,8 @@ Results and data caveats: [docs/DATA_NOTES.md](docs/DATA_NOTES.md).
 | 10–12. Timestral, ARIMA, Prophet, forecast-to-probability mapping | done, scored on 2023 validation only |
 | Verification (`scripts/verify.py`, docs/VERIFICATION.md) | done: 23 / 23 checks pass |
 | 13. Bootstrap intervals, ablations, figures | done on validation; choices frozen in docs/FROZEN.md |
-| 13. Final 2024 test run | next (needs `--final`) |
+| 13. Final 2024 test run | done once, 2026-12-06: docs/TEST_RESULTS.md |
+| 14. Report (NeurIPS template) | next |
 
 ```bash
 uv run python -m cooplink.tasks       # build the (origin x pair) examples table

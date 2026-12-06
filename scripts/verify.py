@@ -197,7 +197,9 @@ def check_leakage(cfg) -> None:
             s2, _ = forecast_model_scores(ex2, DATA / "forecasts" / m)
         same[m] = bool(np.array_equal(s1[te].to_numpy(), s2[te].to_numpy()))
     record("leakage", "test_labels_never_used", all(same.values()), **same)
-    record("leakage", "no_test_results_written", not (REPO_ROOT / "outputs" / "results_test").exists())
+    # Test results may exist only from the one sanctioned --final run, which leaves its log behind.
+    record("leakage", "test_results_only_from_final_run",
+           not (REPO_ROOT / "outputs" / "results_test").exists() or (REPO_ROOT / "docs" / "results" / "final_test_run.log").exists())
 
 
 # -------------------------------------------------------------------------------------------- metrics
