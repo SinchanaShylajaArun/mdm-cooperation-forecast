@@ -1,0 +1,13 @@
+variant,metric,diff,lo,hi,origins_better,origins,compared_with
+timestral_count_only_28m,ap,0.0094,0.0072,0.012,12,12,timestral_count_only
+timestral_count_only_28m,roc_auc,0.003,0.0022,0.0039,12,12,timestral_count_only
+timestral_count_only_28m,mrr,0.0205,0.0162,0.0252,12,12,timestral_count_only
+timestral_graph_28m,ap,0.0056,0.0002,0.0106,9,12,timestral_graph
+timestral_graph_28m,roc_auc,-0.0039,-0.0067,-0.0008,2,12,timestral_graph
+timestral_graph_28m,mrr,0.003,-0.0075,0.0136,8,12,timestral_graph
+timestral_count_only_mentions,ap,0.0104,0.0074,0.0135,12,12,timestral_count_only
+timestral_count_only_mentions,roc_auc,0.0041,0.0028,0.0053,11,12,timestral_count_only
+timestral_count_only_mentions,mrr,0.0091,0.004,0.0143,10,12,timestral_count_only
+arima_mentions,ap,-0.0002,-0.0029,0.0024,6,12,arima
+arima_mentions,roc_auc,-0.0001,-0.0018,0.0015,7,12,arima
+arima_mentions,mrr,-0.0024,-0.0076,0.0025,6,12,arima
