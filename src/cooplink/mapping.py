@@ -40,12 +40,16 @@ def forecast_features(fc: pd.DataFrame, mode: str = "summary") -> pd.DataFrame:
     return out
 
 
-def forecast_model_scores(examples: pd.DataFrame, forecast_dir: Path, mode: str = "summary") -> tuple[pd.Series, float]:
+def forecast_matrix(examples: pd.DataFrame, forecast_dir: Path, mode: str = "summary") -> np.ndarray:
+    """Mapping features for every row of ``examples`` (same order); raises if any origin has no forecast."""
     feats = forecast_features(load_forecasts(forecast_dir), mode)
     merged = examples[["origin", "pair"]].merge(feats, on=["origin", "pair"], how="left", validate="one_to_one")
     cols = [c for c in feats.columns if c not in ("origin", "pair")]
     if merged[cols].isna().any().any():
         missing = merged.loc[merged[cols].isna().any(axis=1), "origin"].drop_duplicates().dt.date.tolist()
         raise ValueError(f"{forecast_dir.name}: no forecasts for origins {missing[:5]}...")
-    merged.index = examples.index
-    return fitting.protocol_scores(examples, merged[cols].to_numpy())
+    return merged[cols].to_numpy()
+
+
+def forecast_model_scores(examples: pd.DataFrame, forecast_dir: Path, mode: str = "summary") -> tuple[pd.Series, float]:
+    return fitting.protocol_scores(examples, forecast_matrix(examples, forecast_dir, mode))

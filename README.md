@@ -43,7 +43,9 @@ Results and data caveats: [docs/DATA_NOTES.md](docs/DATA_NOTES.md).
 | 6. Origins, labels, year splits | done: 14,700 examples per year, 38–41% positive |
 | 7–9. Rule baselines, metrics, logistic topology | done, scored on 2023 validation only |
 | 10–12. Timestral, ARIMA, Prophet, forecast-to-probability mapping | done, scored on 2023 validation only |
-| 13. Final 2024 test run, bootstrap intervals, figures | next |
+| Verification (`scripts/verify.py`, docs/VERIFICATION.md) | done: 23 / 23 checks pass |
+| 13. Bootstrap intervals, ablations, figures | done on validation; choices frozen in docs/FROZEN.md |
+| 13. Final 2024 test run | next (needs `--final`) |
 
 ```bash
 uv run python -m cooplink.tasks       # build the (origin x pair) examples table

@@ -6,6 +6,9 @@ Standardised features -> logistic regression.
 - Train and validation rows are scored by the train-only model with that C (validation is out of sample;
   train is in-sample, for diagnostics only).
 - Test rows are scored by a model refit on train + validation with that C. Test labels are never used.
+
+Ablation (SPEC D12, ``expanding_scores``): with C fixed as above, each origin T of the scored year gets its own
+model, fitted on every example whose label window had fully ended by T (origin + horizon <= T).
 """
 
 from __future__ import annotations
@@ -49,3 +52,15 @@ def protocol_scores(examples: pd.DataFrame, X: np.ndarray, grid=C_GRID) -> tuple
     if te.any():
         out[te] = _fit(X[trva], y[trva], C).predict_proba(X[te])[:, 1]
     return out, C
+
+
+def expanding_scores(examples: pd.DataFrame, X: np.ndarray, C: float, role: str, horizon: int = 30) -> pd.Series:
+    """Walk-forward refit: scores for ``role`` rows only, each origin fitted on all labels matured by then."""
+    y = examples["label"].to_numpy()
+    origin = examples["origin"].to_numpy()
+    out = pd.Series(np.nan, index=examples.index)
+    for T in np.unique(origin[(examples.role == role).to_numpy()]):
+        fit = origin + np.timedelta64(horizon, "D") <= T
+        here = origin == T
+        out[here] = _fit(X[fit], y[fit], C).predict_proba(X[here])[:, 1]
+    return out
