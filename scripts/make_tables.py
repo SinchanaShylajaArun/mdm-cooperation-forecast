@@ -84,7 +84,7 @@ def main_results(res: Path, split: str) -> str:
         f"Results on the {year} year: macro averages over 12 non-overlapping 30-day windows, 1{{,}}225 candidate "
         "pairs each. Brackets: 95\\% bootstrap interval over windows. Brier only for models that output "
         "probabilities. $^\\dagger$Ablation with a longer context. Best value per column in bold.",
-        f"tab:results_{split}")
+        f"tab:results_{split}", size="\\small\\setlength{\\tabcolsep}{4pt}")
 
 
 def paired(res: Path, split: str) -> str:
