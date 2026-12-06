@@ -5,6 +5,7 @@ Reads outputs/<results_validation|results_test>/ for the chosen config and write
 Usage:
     uv run python scripts/make_tables.py                                      # main (English-only) run
     uv run python scripts/make_tables.py --config configs/translingual.yaml --prefix tl_
+    uv run python scripts/make_tables.py --compare configs/translingual.yaml   # English vs English+translated
 """
 
 from __future__ import annotations
@@ -159,11 +160,41 @@ def ablations(val: Path, test: Path) -> str:
                  "tab:ablations")
 
 
+def compare(en: Path, tl: Path) -> str:
+    a, b = (pd.read_csv(r / "summary.csv", index_col="model") for r in (en, tl))
+    ca, cb = (pd.read_csv(r / "calibration.csv", index_col="model").brier_skill for r in (en, tl))
+    pa, pb = (pd.read_csv(r / "paired_vs_timestral_graph.csv").query("metric == 'ap'").set_index("model")
+              for r in (en, tl))
+    rank_a, rank_b = a.ap.rank(ascending=False), b.ap.rank(ascending=False)
+    body = []
+    for m in b.sort_values("ap", ascending=False).index:
+        win = lambda p: "--" if m not in p.index else f"{int(p.loc[m, 'origins_better'])}/{int(p.loc[m, 'origins'])}"
+        bs = lambda c: f3(c[m]) if m in c.index else "--"
+        body.append(f"{name(m)} & {f3(a.ap[m])} ({rank_a[m]:.0f}) & {f3(b.ap[m])} ({rank_b[m]:.0f}) & "
+                    f"{bs(ca)} & {bs(cb)} & {win(pa)} & {win(pb)} \\\\")
+    head = ("& \\multicolumn{2}{c}{AP (rank)} & \\multicolumn{2}{c}{Brier skill} & "
+            "\\multicolumn{2}{c}{Windows beating proposed} \\\\\n"
+            "\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}\n"
+            "Model & English & +Transl. & English & +Transl. & English & +Transl.")
+    return table(body, "lcccccc", head,
+                 "Main run (English stream) against a full re-run on English plus GDELT's machine-translated "
+                 "stream, 2024 test, every modelling choice unchanged. Brier skill is relative to each window's "
+                 "base rate. The last two columns count windows in which a model beats Timestral + graph.",
+                 "tab:translingual", size="\\small\\setlength{\\tabcolsep}{4pt}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", default=None)
     ap.add_argument("--prefix", default="")
+    ap.add_argument("--compare", default=None, help="config of a second run to set against the main one")
     args = ap.parse_args()
+    if args.compare:
+        other = REPO_ROOT / load_config(args.compare)["paths"]["outputs"] / "results_test"
+        main_ = REPO_ROOT / load_config()["paths"]["outputs"] / "results_test"
+        (REPO_ROOT / "report" / "tables" / "translingual_compare.tex").write_text(compare(main_, other))
+        print("wrote report/tables/translingual_compare.tex")
+        return
     cfg = load_config(args.config) if args.config else load_config()
     root = REPO_ROOT / cfg["paths"]["outputs"]
     val, test = root / "results_validation", root / "results_test"

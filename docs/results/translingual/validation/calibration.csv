@@ -1,0 +1,7 @@
+model,brier,no_skill_brier,brier_skill
+arima,0.1535,0.2459,0.3756
+prophet,0.1598,0.2459,0.3499
+timestral_count_only_119,0.1626,0.2459,0.3385
+timestral_count_only,0.1643,0.2459,0.3317
+timestral_graph,0.168,0.2459,0.3167
+logistic_topology,0.1757,0.2459,0.2855

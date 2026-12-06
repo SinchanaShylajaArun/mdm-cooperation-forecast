@@ -1,0 +1,77 @@
+timestral_count_only: C = 10.0
+timestral_graph: C = 10.0
+timestral_count_only_119: C = 10.0
+arima: C = 0.1
+prophet: C = 1.0
+
+Calibration (test):
+                   model  brier  no_skill_brier  brier_skill
+                   arima 0.1523          0.2436       0.3748
+                 prophet 0.1588          0.2436       0.3482
+timestral_count_only_119 0.1610          0.2436       0.3389
+    timestral_count_only 0.1639          0.2436       0.3271
+         timestral_graph 0.1688          0.2436       0.3067
+       logistic_topology 0.1764          0.2436       0.2759
+
+Slices (test):
+           slice                    model  pairs_per_origin  positive_rate     ap  roc_auc
+  active_last_30                    arima          514.3333         0.7062 0.9209   0.8161
+  active_last_30                  prophet          514.3333         0.7062 0.8999   0.7768
+  active_last_30             recent_count          514.3333         0.7062 0.8844   0.7547
+  active_last_30 timestral_count_only_119          514.3333         0.7062 0.8825   0.7623
+  active_last_30        logistic_topology          514.3333         0.7062 0.8812   0.7431
+  active_last_30         common_neighbors          514.3333         0.7062 0.8726   0.7401
+  active_last_30  preferential_attachment          514.3333         0.7062 0.8697   0.7151
+  active_last_30     timestral_count_only          514.3333         0.7062 0.8679   0.7443
+  active_last_30          timestral_graph          514.3333         0.7062 0.8486   0.7201
+  active_last_30                  jaccard          514.3333         0.7062 0.8268   0.6597
+  active_last_30              persistence          514.3333         0.7062 0.7062   0.5000
+inactive_last_30        logistic_topology          710.6667         0.2156 0.4329   0.7253
+inactive_last_30  preferential_attachment          710.6667         0.2156 0.4166   0.7036
+inactive_last_30                    arima          710.6667         0.2156 0.4149   0.7039
+inactive_last_30         common_neighbors          710.6667         0.2156 0.4148   0.7225
+inactive_last_30          timestral_graph          710.6667         0.2156 0.3958   0.6897
+inactive_last_30 timestral_count_only_119          710.6667         0.2156 0.3941   0.7102
+inactive_last_30     timestral_count_only          710.6667         0.2156 0.3862   0.6947
+inactive_last_30                  prophet          710.6667         0.2156 0.3845   0.6975
+inactive_last_30                  jaccard          710.6667         0.2156 0.3562   0.6697
+inactive_last_30              persistence          710.6667         0.2156 0.2156   0.5000
+inactive_last_30             recent_count          710.6667         0.2156 0.2156   0.5000
+Macro averages over 12 origins (test):
+                              ap  roc_auc    p@10    p@50   p@100   p@250   p@500     mrr
+model                                                                                    
+arima                     0.8209   0.8437  1.0000  0.9983  0.9850  0.9103  0.7416  0.5347
+prophet                   0.8015   0.8333  1.0000  0.9883  0.9692  0.8780  0.7260  0.4970
+timestral_count_only_119  0.7933   0.8323  0.9417  0.9433  0.9342  0.8917  0.7175  0.4887
+timestral_count_only      0.7796   0.8267  0.8458  0.9350  0.9208  0.8773  0.7133  0.4712
+logistic_topology         0.7746   0.8075  1.0000  0.9850  0.9533  0.8342  0.6917  0.4379
+timestral_graph           0.7712   0.8207  0.8583  0.9183  0.8750  0.8450  0.7140  0.4440
+common_neighbors          0.7572   0.8045  1.0000  0.9839  0.9407  0.8247  0.6888  0.4383
+preferential_attachment   0.7565   0.7854  1.0000  0.9883  0.9531  0.8260  0.6685  0.4107
+recent_count              0.7471   0.7834  1.0000  0.9967  0.9813  0.8746  0.7105  0.4805
+jaccard                   0.6575   0.7219  0.8750  0.8258  0.8074  0.7299  0.6181  0.3548
+persistence               0.6216   0.7450  0.7062  0.7062  0.7062  0.7062  0.7016  0.2347
+
+AP difference vs timestral_graph (paired bootstrap 95% CI over origins):
+                   model    diff      lo      hi  origins_better  origins
+                   arima  0.0497  0.0414  0.0584              12       12
+        common_neighbors -0.0140 -0.0223 -0.0063               2       12
+                 jaccard -0.1137 -0.1264 -0.1007               0       12
+       logistic_topology  0.0034 -0.0052  0.0115               8       12
+             persistence -0.1496 -0.1607 -0.1401               0       12
+ preferential_attachment -0.0147 -0.0244 -0.0051               3       12
+                 prophet  0.0303  0.0213  0.0397              12       12
+            recent_count -0.0242 -0.0334 -0.0148               1       12
+    timestral_count_only  0.0084  0.0061  0.0110              12       12
+timestral_count_only_119  0.0221  0.0181  0.0264              12       12
+
+Ablations:
+                                        ap  roc_auc    p@10    p@50   p@100   p@250   p@500     mrr
+model                                                                                              
+arima [full vector]                 0.8234   0.8454  1.0000  0.9933  0.9875  0.9147  0.7416  0.5391
+arima [expanding]                   0.8210   0.8438  1.0000  0.9983  0.9858  0.9103  0.7426  0.5350
+timestral_count_only [expanding]    0.7792   0.8265  0.8500  0.9333  0.9183  0.8763  0.7130  0.4702
+logistic_topology [expanding]       0.7746   0.8075  1.0000  0.9850  0.9542  0.8335  0.6920  0.4378
+timestral_graph [expanding]         0.7704   0.8203  0.8667  0.9167  0.8733  0.8443  0.7137  0.4427
+timestral_count_only [full vector]  0.7332   0.7740  0.9917  0.9433  0.9417  0.8303  0.6829  0.4313
+timestral_graph [full vector]       0.6959   0.6707  0.9917  0.9350  0.9317  0.8150  0.6372  0.4083
