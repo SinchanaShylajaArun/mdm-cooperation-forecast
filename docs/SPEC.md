@@ -105,5 +105,5 @@ data/                     raw and processed data (git-ignored)
 outputs/                  run outputs, figures, tables (git-ignored)
 docs/SPEC.md              this file
 docs/reference/           summaries of outside material (unverified)
-report/                   LaTeX source of the final report
+report/                   LaTeX source of the final report (local only, git-ignored)
 ```

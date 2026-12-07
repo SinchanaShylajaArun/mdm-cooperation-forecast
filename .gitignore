@@ -13,3 +13,6 @@ __pycache__/
 .env
 *.json.key
 gcp-*.json
+
+# report draft is kept local only (not on GitHub)
+/report/
