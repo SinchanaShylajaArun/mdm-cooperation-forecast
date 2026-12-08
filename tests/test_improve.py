@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from cooplink import improve
 from cooplink.config import load_config
@@ -37,7 +38,8 @@ def test_week_ends_align_with_weekly_totals():
     assert week_ends(np.arange(16)[None]).tolist() == [[8, 15]]
 
 
-def test_count_and_topology_experiment_runs_without_forecast_cache(tmp_path, monkeypatch):
+@pytest.mark.parametrize("with_forecasts", [False, True])
+def test_count_and_topology_experiment(tmp_path, monkeypatch, with_forecasts):
     days = pd.date_range("2020-01-01", "2023-01-01")
     pairs = [f"AAA-{i:03d}" for i in range(max(improve.KS))]
     active = np.arange(len(pairs)) >= len(pairs) // 2
@@ -50,8 +52,19 @@ def test_count_and_topology_experiment_runs_without_forecast_cache(tmp_path, mon
         for origin, role in (("2021-12-31", "train"), ("2022-12-31", "validation"))
     ], ignore_index=True)
     examples.to_parquet(tmp_path / "examples.parquet")
+    forecast_root = tmp_path / "forecasts"
+    run = improve.run_name("timestral", 730, True, True)
+    if with_forecasts:
+        origins = examples[["origin"]].drop_duplicates()
+        monkeypatch.setattr(improve, "dev_origins", lambda cfg: origins)
+        forecasts = {name: np.zeros((len(pairs), 30)) for name in ("med", "q10", "q90", "mean")}
+        for name in (run, improve.run_name("arima", 730, True, False)):
+            (forecast_root / name).mkdir(parents=True)
+            for origin in origins.origin:
+                path = improve.origin_path(forecast_root / name, origin)
+                improve.forecast_frame(origin, pairs, forecasts).to_parquet(path)
     monkeypatch.setattr(improve, "OUT", tmp_path)
-    monkeypatch.setattr(improve, "FC_ROOT", tmp_path / "missing_forecasts")
+    monkeypatch.setattr(improve, "FC_ROOT", forecast_root)
     monkeypatch.setattr(improve, "load_data", lambda cfg: (panel, None))
 
     improve.evaluate(load_config(CONFIG))
@@ -62,3 +75,8 @@ def test_count_and_topology_experiment_runs_without_forecast_cache(tmp_path, mon
     assert {"counts_730 +topology", "counts_multiscale"}.issubset(summary.index)
     assert combined["ap"] > baseline["ap"]
     assert combined["quiet_ap"] == 1.0 > baseline["quiet_ap"]
+    if with_forecasts:
+        assert summary.loc[run + " +multiscale_topology", "quiet_ap"] == 1.0
+        stacked = summary.loc["timestral_arima_weekly_730 +multiscale_topology"]
+        assert stacked["ap"] == 1.0
+        assert stacked["quiet_ap"] == 1.0

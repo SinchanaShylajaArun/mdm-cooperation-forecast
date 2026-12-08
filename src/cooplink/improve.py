@@ -197,6 +197,8 @@ def evaluate(cfg: dict) -> None:
         "counts_multiscale": multiscale_counts,
         "counts_multiscale +topology": np.column_stack([multiscale_counts, topology]),
     }
+    weekly_graph = run_name("timestral", 730, True, True)
+    weekly_arima = run_name("arima", 730, True, False)
     for d in sorted(FC_ROOT.glob("*/")):
         done = len(list(d.glob("*.parquet")))
         if done < n_origins:
@@ -206,6 +208,12 @@ def evaluate(cfg: dict) -> None:
         designs[d.name] = X
         designs[d.name + " +counts"] = np.column_stack([X, counts])
         designs[d.name + " +long_counts"] = np.column_stack([X, long_counts])
+        if d.name == weekly_graph:
+            designs[d.name + " +multiscale_topology"] = np.column_stack([X, multiscale_counts, topology])
+    if weekly_graph in designs and weekly_arima in designs:
+        designs["timestral_arima_weekly_730 +multiscale_topology"] = np.column_stack([
+            designs[weekly_graph], designs[weekly_arima], multiscale_counts, topology,
+        ])
 
     va = ex.role == "validation"
     per, chosen = [], {}
@@ -229,7 +237,9 @@ def evaluate(cfg: dict) -> None:
     per.to_csv(OUT / "per_origin.csv", index=False)
     summary.round(4).to_csv(OUT / "summary.csv")
     print(summary.round(4).to_string())
-    for ref in ("timestral_daily_90", "counts_730_logistic", "arima_daily_730"):
+    refs = ("timestral_daily_90", "counts_730_logistic", "arima_daily_730",
+            weekly_graph + " +long_counts", weekly_arima + " +long_counts")
+    for ref in refs:
         if ref in scores:
             _, diff = bootstrap_tables(per, ["ap"], ref, cfg["metrics"]["bootstrap_samples"], cfg["metrics"]["seed"])
             diff.to_csv(OUT / f"paired_vs_{ref}.csv", index=False)

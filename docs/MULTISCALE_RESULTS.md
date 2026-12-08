@@ -26,3 +26,36 @@ This run used the workspace's independent CooperaLink GDELT export (`research_to
 with `observed_day` as the event date and records from 2020 through 2023. Sinchana's panel builder chose the
 50 countries by 2020 activity and produced all 1,225 pairs. The export differs from the team's original download.
 These are development results. A new holdout is needed to measure how much of the lift carries forward.
+
+## Combining the weekly forecasts
+
+The combined model passes summaries of two forecasts into the same logistic scoring step. Timestral uses
+Sinchana's historical graph covariates and Urvi's 730-day history aggregated into weeks. ARIMA uses Urvi's
+weekly count series over the same history. The logistic model also receives the short and long count windows
+and the graph features measured at the forecast date. The target remains cooperation within 30 days.
+
+### 2024 replication comparison
+
+All models used the same 1,225 country pairs and 12 forecast dates. We chose regularization on 2023 and
+refitted the logistic models on 2022–2023 before scoring 2024. The data came from the same independent GDELT
+export as the 2023 replication, extended through December 2024.
+
+| Model | AP, all pairs | AP, quiet pairs |
+|---|---:|---:|
+| Sinchana's 90-day daily Timestral with graph covariates | 0.7711 | 0.3965 |
+| Urvi's long counts | 0.8640 | 0.5480 |
+| Our earlier counts and graph features | 0.8661 | 0.5522 |
+| Urvi's weekly Timestral with graph covariates | 0.8608 | 0.5399 |
+| Urvi's weekly Timestral with graph covariates and long counts | 0.8689 | 0.5563 |
+| Urvi's weekly ARIMA with long counts | 0.8699 | 0.5583 |
+| Weekly Timestral with our counts and graph features | 0.8700 | 0.5576 |
+| **Both weekly forecasts with our counts and graph features** | **0.8720** | **0.5608** |
+
+Combining the forecasts gained 0.0059 AP over our earlier counts-and-graph model and improved on all 12 dates.
+It gained 0.0031 AP over Urvi's Timestral and counts recipe, improving on 11 dates. Against weekly ARIMA and
+counts, the gain was 0.0022 AP on 10 dates, with a paired 95% bootstrap interval of [0.0012, 0.0032].
+Quiet-pair AP rose by 0.0025 versus ARIMA, with a paired interval of [-0.0024, 0.0069].
+[Per-date results](results/multiscale_replication.csv) include both the 2023 and 2024 comparisons.
+
+We tried combining the forecasts after seeing the first 2024 comparison. This is a follow-up result on the
+replication export. The team's 2025 holdout remains a separate check.
