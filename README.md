@@ -31,6 +31,19 @@ uv run python -m cooplink.data.panel                # 50-country cohort + daily 
 
 Results and data caveats: [docs/DATA_NOTES.md](docs/DATA_NOTES.md).
 
+## Counts and graph features experiment
+
+With the processed events and daily panel from the steps above, run:
+
+```bash
+uv run python -m cooplink.improve prepare
+uv run python -m cooplink.improve evaluate
+```
+
+The experiment compares the long-history counts baseline with added short-window counts and graph features.
+It runs without saved forecasts and reports average precision for all pairs and for pairs with no events in the
+previous 30 days. See the [replication results](docs/MULTISCALE_RESULTS.md).
+
 ## Status
 
 | Step | Status |

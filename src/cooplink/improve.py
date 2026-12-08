@@ -27,10 +27,11 @@ import numpy as np
 import pandas as pd
 
 from cooplink import fitting
+from cooplink.baselines.logistic_topology import topology_matrix
 from cooplink.config import REPO_ROOT, load_config
 from cooplink.evaluate import bootstrap_tables
 from cooplink.mapping import forecast_matrix
-from cooplink.metrics import metrics_by_origin
+from cooplink.metrics import average_precision, metrics_by_origin
 from cooplink.models.forecast_inputs import context_window, forecast_frame, origin_path
 from cooplink.tasks import build_examples, make_origins
 
@@ -187,8 +188,16 @@ def evaluate(cfg: dict) -> None:
     n_origins = len(dev_origins(cfg))
 
     long_counts = count_features(panel, ex, (30, 90, 365, 730))  # control with the forecasters' history
-    designs: dict[str, np.ndarray] = {"counts_only_logistic": counts, "counts_730_logistic": long_counts}
-    for d in sorted(FC_ROOT.iterdir()):
+    multiscale_counts = np.column_stack([long_counts, count_features(panel, ex, (7, 14, 60))])
+    topology = topology_matrix(ex)
+    designs = {
+        "counts_only_logistic": counts,
+        "counts_730_logistic": long_counts,
+        "counts_730 +topology": np.column_stack([long_counts, topology]),
+        "counts_multiscale": multiscale_counts,
+        "counts_multiscale +topology": np.column_stack([multiscale_counts, topology]),
+    }
+    for d in sorted(FC_ROOT.glob("*/")):
         done = len(list(d.glob("*.parquet")))
         if done < n_origins:
             print(f"skipping {d.name}: {done}/{n_origins} origins")
@@ -204,9 +213,17 @@ def evaluate(cfg: dict) -> None:
     for name, X in designs.items():
         scores[name], chosen[name] = fitting.protocol_scores(ex, X, C_GRID)
     for name, s in scores.items():
-        per.append(metrics_by_origin(ex[va].assign(score=s[va]), "score", KS).assign(model=name))
+        scored = ex[va].assign(score=s[va])
+        origin_metrics = metrics_by_origin(scored, "score", KS).assign(model=name)
+        quiet = scored[scored.recent_count.eq(0)]
+        quiet_ap = {
+            origin: average_precision(group.label.to_numpy(), group.score.to_numpy())
+            for origin, group in quiet.groupby("origin")
+        }
+        origin_metrics["quiet_ap"] = origin_metrics.origin.map(quiet_ap)
+        per.append(origin_metrics)
     per = pd.concat(per, ignore_index=True)
-    metrics = ["ap", "roc_auc", "mrr", "p@100", "p@250"]
+    metrics = ["ap", "quiet_ap", "roc_auc", "mrr", "p@100", "p@250"]
     summary = per.groupby("model")[metrics].mean().sort_values("ap", ascending=False)
     summary["C"] = pd.Series(chosen)
     per.to_csv(OUT / "per_origin.csv", index=False)

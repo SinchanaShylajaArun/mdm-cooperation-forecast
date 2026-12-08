@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 
+from cooplink import improve
 from cooplink.config import load_config
 from cooplink.improve import CONFIG, count_features, dev_origins, week_ends, weekly_to_daily, weekly_totals
 
@@ -34,3 +35,30 @@ def test_no_test_year_origin_or_label():
 
 def test_week_ends_align_with_weekly_totals():
     assert week_ends(np.arange(16)[None]).tolist() == [[8, 15]]
+
+
+def test_count_and_topology_experiment_runs_without_forecast_cache(tmp_path, monkeypatch):
+    days = pd.date_range("2020-01-01", "2023-01-01")
+    pairs = [f"AAA-{i:03d}" for i in range(max(improve.KS))]
+    active = np.arange(len(pairs)) >= len(pairs) // 2
+    label = np.arange(len(pairs)) % 2
+    panel = pd.DataFrame(np.broadcast_to(active.astype(int), (len(days), len(pairs))), index=days, columns=pairs)
+    examples = pd.concat([
+        pd.DataFrame({"origin": pd.Timestamp(origin), "role": role, "pair": pairs, "label": label,
+                      "recent_count": active * 30, "jaccard": label, "common_neighbors": 0,
+                      "preferential_attachment": 0})
+        for origin, role in (("2021-12-31", "train"), ("2022-12-31", "validation"))
+    ], ignore_index=True)
+    examples.to_parquet(tmp_path / "examples.parquet")
+    monkeypatch.setattr(improve, "OUT", tmp_path)
+    monkeypatch.setattr(improve, "FC_ROOT", tmp_path / "missing_forecasts")
+    monkeypatch.setattr(improve, "load_data", lambda cfg: (panel, None))
+
+    improve.evaluate(load_config(CONFIG))
+
+    summary = pd.read_csv(tmp_path / "summary.csv", index_col="model")
+    baseline = summary.loc["counts_730_logistic"]
+    combined = summary.loc["counts_multiscale +topology"]
+    assert {"counts_730 +topology", "counts_multiscale"}.issubset(summary.index)
+    assert combined["ap"] > baseline["ap"]
+    assert combined["quiet_ap"] == 1.0 > baseline["quiet_ap"]
