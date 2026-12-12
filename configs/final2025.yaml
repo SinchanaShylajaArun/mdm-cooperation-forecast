@@ -1,0 +1,56 @@
+# Every default decision from docs/SPEC.md section 2. Change values here, not in code.
+
+data:
+  source: raw_files                                 # D1: GDELT 2.0 15-minute export files
+  masterfilelist_url: https://data.gdeltproject.org/gdeltv2/masterfilelist.txt
+  shard_dir: data/raw/gdelt2_061_monthly            # one Parquet per month, resumable
+  download_workers: 24
+  event_code: "061"                                 # Cooperate economically
+  start_date: "2020-01-01"                          # inclusive
+  end_date: "2026-01-01"                            # exclusive
+  date_field: DATEADDED                             # D2
+  raw_path: data/raw/gdelt_061_2020_2025.parquet
+  clean_path: data/processed/final2025_events.parquet
+  # D3: a "country" is an ISO 3166-1 alpha-3 code (pycountry), plus CAMEO-only codes listed here,
+  # minus anything listed in exclude. Regional/bloc codes (EUR, AFR, SEA, ...) are not ISO, so they drop out.
+  # Checked on 2020-01..2022-04 data: the only non-ISO codes are 16 regions (EUR, AFR, SEA, NMR, SAS, WST,
+  # PGS, WAF, ASA, SAF, EAF, CRB, MEA, CAS, SAM, LAM), which drop, and TMP (East Timor, ISO TLS; TLS never appears).
+  country_code_aliases: {TMP: TLS}                  # old CAMEO code -> ISO code, applied before filtering
+  extra_country_codes: []
+  exclude_country_codes: []
+
+pairs:
+  directed: false                                   # D4
+  count: distinct_event_ids                         # D5
+  cohort_year: 2020                                 # D6
+  cohort_size: 50                                   # D6, confirmed on real data (docs/DATA_NOTES.md)
+  cohort_path: data/processed/final2025_cohort.csv
+  panel_path: data/processed/final2025_pair_counts.parquet
+
+task:
+  horizon_days: 30                                  # H, D7
+  context_days: 90                                  # W
+  graph_window_days: 30                             # D8
+  origin_step_days: 30                              # D12, non-overlapping label windows
+
+splits:                                             # D11
+  warmup_years: [2020, 2021]
+  train_year: 2022
+  validation_year: 2023
+  test_year: 2025
+
+timestral:                                          # D17
+  model_id: mistralai/Timestral-209M
+  revision: 9874d252ab0aae16f7f7c999f98f98d6ad7d8365
+  covariates: [jaccard, preferential_attachment]    # D9
+
+mapping:                                            # D10
+  features: summary                                 # summary | full_vector
+  log1p: true
+
+metrics:                                            # D15
+  # 10/50/100 saturate near 1.0 for every model (~500 positives per window on validation), so 250 and 500
+  # (about half of / all positives) are added to separate models. Chosen before any test-year scoring.
+  precision_at_k: [10, 50, 100, 250, 500]
+  bootstrap_samples: 2000                           # D16
+  seed: 0
