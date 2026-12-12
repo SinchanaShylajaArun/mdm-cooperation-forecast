@@ -27,10 +27,11 @@ import numpy as np
 import pandas as pd
 
 from cooplink import fitting
+from cooplink.baselines.logistic_topology import topology_matrix
 from cooplink.config import REPO_ROOT, load_config
 from cooplink.evaluate import bootstrap_tables
 from cooplink.mapping import forecast_matrix
-from cooplink.metrics import metrics_by_origin
+from cooplink.metrics import average_precision, metrics_by_origin
 from cooplink.models.forecast_inputs import context_window, forecast_frame, origin_path
 from cooplink.tasks import build_examples, make_origins
 
@@ -187,8 +188,18 @@ def evaluate(cfg: dict) -> None:
     n_origins = len(dev_origins(cfg))
 
     long_counts = count_features(panel, ex, (30, 90, 365, 730))  # control with the forecasters' history
-    designs: dict[str, np.ndarray] = {"counts_only_logistic": counts, "counts_730_logistic": long_counts}
-    for d in sorted(FC_ROOT.iterdir()):
+    multiscale_counts = np.column_stack([long_counts, count_features(panel, ex, (7, 14, 60))])
+    topology = topology_matrix(ex)
+    designs = {
+        "counts_only_logistic": counts,
+        "counts_730_logistic": long_counts,
+        "counts_730 +topology": np.column_stack([long_counts, topology]),
+        "counts_multiscale": multiscale_counts,
+        "counts_multiscale +topology": np.column_stack([multiscale_counts, topology]),
+    }
+    weekly_graph = run_name("timestral", 730, True, True)
+    weekly_arima = run_name("arima", 730, True, False)
+    for d in sorted(FC_ROOT.glob("*/")):
         done = len(list(d.glob("*.parquet")))
         if done < n_origins:
             print(f"skipping {d.name}: {done}/{n_origins} origins")
@@ -197,6 +208,12 @@ def evaluate(cfg: dict) -> None:
         designs[d.name] = X
         designs[d.name + " +counts"] = np.column_stack([X, counts])
         designs[d.name + " +long_counts"] = np.column_stack([X, long_counts])
+        if d.name == weekly_graph:
+            designs[d.name + " +multiscale_topology"] = np.column_stack([X, multiscale_counts, topology])
+    if weekly_graph in designs and weekly_arima in designs:
+        designs["timestral_arima_weekly_730 +multiscale_topology"] = np.column_stack([
+            designs[weekly_graph], designs[weekly_arima], multiscale_counts, topology,
+        ])
 
     va = ex.role == "validation"
     per, chosen = [], {}
@@ -204,15 +221,25 @@ def evaluate(cfg: dict) -> None:
     for name, X in designs.items():
         scores[name], chosen[name] = fitting.protocol_scores(ex, X, C_GRID)
     for name, s in scores.items():
-        per.append(metrics_by_origin(ex[va].assign(score=s[va]), "score", KS).assign(model=name))
+        scored = ex[va].assign(score=s[va])
+        origin_metrics = metrics_by_origin(scored, "score", KS).assign(model=name)
+        quiet = scored[scored.recent_count.eq(0)]
+        quiet_ap = {
+            origin: average_precision(group.label.to_numpy(), group.score.to_numpy())
+            for origin, group in quiet.groupby("origin")
+        }
+        origin_metrics["quiet_ap"] = origin_metrics.origin.map(quiet_ap)
+        per.append(origin_metrics)
     per = pd.concat(per, ignore_index=True)
-    metrics = ["ap", "roc_auc", "mrr", "p@100", "p@250"]
+    metrics = ["ap", "quiet_ap", "roc_auc", "mrr", "p@100", "p@250"]
     summary = per.groupby("model")[metrics].mean().sort_values("ap", ascending=False)
     summary["C"] = pd.Series(chosen)
     per.to_csv(OUT / "per_origin.csv", index=False)
     summary.round(4).to_csv(OUT / "summary.csv")
     print(summary.round(4).to_string())
-    for ref in ("timestral_daily_90", "counts_730_logistic", "arima_daily_730"):
+    refs = ("timestral_daily_90", "counts_730_logistic", "arima_daily_730",
+            weekly_graph + " +long_counts", weekly_arima + " +long_counts")
+    for ref in refs:
         if ref in scores:
             _, diff = bootstrap_tables(per, ["ap"], ref, cfg["metrics"]["bootstrap_samples"], cfg["metrics"]["seed"])
             diff.to_csv(OUT / f"paired_vs_{ref}.csv", index=False)

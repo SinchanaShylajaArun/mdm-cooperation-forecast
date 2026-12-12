@@ -31,6 +31,27 @@ uv run python -m cooplink.data.panel                # 50-country cohort + daily 
 
 Results and data caveats: [docs/DATA_NOTES.md](docs/DATA_NOTES.md).
 
+## Counts and graph features experiment
+
+Use the processed events and daily panel from the steps above to run the counts experiment.
+
+```bash
+uv run python -m cooplink.improve prepare
+uv run python -m cooplink.improve evaluate
+```
+
+The experiment compares the long-history counts baseline with added short-window counts and graph features.
+It runs without saved forecasts and reports average precision for all pairs and for pairs with no events in the
+previous 30 days. See the [replication results](docs/MULTISCALE_RESULTS.md).
+
+To add the combined Timestral and ARIMA model, generate both weekly forecasts before evaluating again.
+
+```bash
+uv run python -m cooplink.improve forecast --model timestral --days 730 --weekly --graph
+uv run python -m cooplink.improve forecast --model arima --days 730 --weekly
+uv run python -m cooplink.improve evaluate
+```
+
 ## Status
 
 | Step | Status |
