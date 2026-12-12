@@ -298,7 +298,7 @@ def main() -> None:
     args = ap.parse_args()
     cfg = load_config(args.config) if args.config else load_config()
     if args.combine:
-        dirs = [stream_source(cfg, s)[1] for s in cfg["data"]["streams"]]
+        dirs = [stream_source(cfg, s)[1] for s in cfg["data"].get("streams", ["english"])]
         s = combine(dirs, REPO_ROOT / cfg["data"]["raw_path"])
         print(f"Combined {len(dirs)} stream(s), {len(s['months'])} months, {s['rows']:,} rows -> {cfg['data']['raw_path']}")
     else:
